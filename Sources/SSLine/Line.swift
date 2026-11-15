@@ -39,6 +39,16 @@ final class Line: ObservableObject {
         }
     }
 
+    /// For clearing out screenshots quickly: photos twice as big, a bigger
+    /// cross, and the line closes up at once after each one goes.
+    @Published var cleanMode = UserDefaults.standard.bool(forKey: "cleanMode") {
+        didSet {
+            UserDefaults.standard.set(cleanMode, forKey: "cleanMode")
+            Layout.scale = cleanMode ? 2 : 1
+            thumbs.removeAllObjects()
+        }
+    }
+
     /// Card frames in window coordinates, reported by the views. The panel
     /// uses them to only catch the mouse where the photos hang, and to know
     /// where a capture lands.
@@ -61,6 +71,7 @@ final class Line: ObservableObject {
 
     init() {
         thumbs.totalCostLimit = 24 * 1024 * 1024
+        Layout.scale = cleanMode ? 2 : 1
     }
 
     // MARK: Hanging and dropping
@@ -120,7 +131,7 @@ final class Line: ObservableObject {
         hitRects[id] = nil
         save()
         if !quietly { play("Pop", volume: 0.25) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (cleanMode ? 0 : 0.6)) { [weak self] in
             self?.items.removeAll { $0.id == id }
         }
     }
@@ -259,7 +270,8 @@ final class Line: ObservableObject {
     /// the cache only spares a reload when a card scrolls back into view.
     func thumbnail(for url: URL) async -> NSImage? {
         if let image = cachedThumbnail(for: url) { return image }
-        let image = await Task.detached(priority: .utility) { makeThumbnail(url) }.value
+        let maxPixels = cleanMode ? 640 : 320
+        let image = await Task.detached(priority: .utility) { makeThumbnail(url, maxPixels: maxPixels) }.value
         guard !Task.isCancelled else { return nil }
         if let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
             thumbs.setObject(image, forKey: url.path as NSString, cost: cg.bytesPerRow * cg.height)

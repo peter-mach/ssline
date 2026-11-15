@@ -37,7 +37,7 @@ struct PeggedView: View {
         .transaction { t in if item.falling { t.animation = nil } }
         .animation(.easeOut(duration: 0.16), value: item.flying)
         .onAppear(perform: arrive)
-        .task(id: item.version) {
+        .task(id: [item.version, line.cleanMode ? 1 : 0]) {
             let image = await line.thumbnail(for: item.url)
             if !Task.isCancelled { thumb = image }
         }
@@ -50,7 +50,7 @@ struct PeggedView: View {
     /// The photo fits inside the card area keeping its proportions, so the
     /// white border hugs it whether the screenshot is wide or tall.
     static func photoSize(for size: CGSize) -> CGSize {
-        let maxW = Layout.cardWidth - 14, maxH: CGFloat = 104
+        let maxW = Layout.photoMaxWidth, maxH = Layout.photoMaxHeight
         guard size.width > 0, size.height > 0 else { return CGSize(width: maxW, height: maxH) }
         let scale = min(maxW / size.width, maxH / size.height)
         return CGSize(width: size.width * scale, height: size.height * scale)
@@ -94,9 +94,22 @@ struct PeggedView: View {
                     .frame(width: 20, height: 20)
                     .glassFrame(circle: true)
                     .padding(3)
-                    .opacity(hovering && !dragging ? 1 : 0)
+                    .opacity(hovering && !dragging && !line.cleanMode ? 1 : 0)
                     .scaleEffect(hovering ? 1 : 0.6)
                     .allowsHitTesting(false)
+            }
+            .overlay {
+                // Always out in clean mode: the next card slides under a
+                // pointer that has not moved, and gets no hover.
+                if line.cleanMode {
+                    Image(systemName: "trash")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .glassFrame(circle: true)
+                        .opacity(dragging ? 0 : (hovering ? 1 : 0.7))
+                        .allowsHitTesting(false)
+                }
             }
             .overlay(GrabArea(item: item, line: line))
             .overlay(alignment: .bottom) {

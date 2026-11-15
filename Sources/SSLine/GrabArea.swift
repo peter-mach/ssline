@@ -30,7 +30,8 @@ struct GrabArea: NSViewRepresentable {
         let line = line
         view.url = item.url
         view.dragImage = { line.cachedThumbnail(for: item.url) ?? makeThumbnail(item.url) }
-        view.onClick = { line.copy(id) }
+        view.onClick = { line.cleanMode ? line.discard(id) : line.copy(id) }
+        view.everyClickCounts = line.cleanMode
         view.onDoubleClick = { line.open(id) }
         view.onDragStart = { line.draggingID = id }
         view.onDragEnd = {
@@ -72,6 +73,9 @@ final class GrabView: NSView, NSDraggingSource {
     /// when the view is configured.
     var dragImage: () -> NSImage? = { nil }
     var onClick: () -> Void = {}
+    /// Clean mode: quick clicks in one spot land on a new card each time, so
+    /// the second one is a click of its own, not a double click.
+    var everyClickCounts = false
     var onDoubleClick: () -> Void = {}
     var onDragStart: () -> Void = {}
     var onDragEnd: () -> Void = {}
@@ -109,7 +113,7 @@ final class GrabView: NSView, NSDraggingSource {
             onDiscard()
             return
         }
-        if event.clickCount == 2 {
+        if event.clickCount == 2 && !everyClickCounts {
             downPoint = nil
             onDoubleClick()
             return
@@ -154,7 +158,7 @@ final class GrabView: NSView, NSDraggingSource {
 
     override func mouseUp(with event: NSEvent) {
         endPress()
-        if downPoint != nil && !startedDrag && !didLongPress && event.clickCount == 1 { onClick() }
+        if downPoint != nil && !startedDrag && !didLongPress && (event.clickCount == 1 || everyClickCounts) { onClick() }
         downPoint = nil
         didLongPress = false
     }

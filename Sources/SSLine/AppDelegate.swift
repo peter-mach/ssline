@@ -361,12 +361,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
                 refresh()
             }
         } else {
-            keepOpen = true
-            wanted = true
-            panel.placeOnScreen()
-            refresh()
-            reveal(pinned: true)
+            show()
         }
+    }
+
+    private func show() {
+        keepOpen = true
+        wanted = true
+        panel.placeOnScreen()
+        refresh()
+        reveal(pinned: true)
     }
 
     private func startMouseTracking() {
@@ -616,6 +620,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         menu.addItem(ClosureMenuItem(L("Choose screenshots folder…")) { [weak self] in
             self?.chooseInboxFolder()
         })
+
+        let clean = ClosureMenuItem(L("Clean mode")) { [weak self] in
+            guard let self else { return }
+            self.line.cleanMode.toggle()
+            if self.line.cleanMode {
+                self.show()
+            } else {
+                self.panel.placeOnScreen(self.panel.screen)
+            }
+        }
+        clean.state = line.cleanMode ? .on : .off
+        clean.toolTip = L("Bigger photos and a bigger cross, for clearing out quickly")
+        menu.addItem(clean)
 
         menu.addItem(.separator())
 

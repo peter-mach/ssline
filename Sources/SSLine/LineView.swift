@@ -1,10 +1,14 @@
 import SwiftUI
 
 enum Layout {
-    static let panelHeight: CGFloat = 210
+    /// 2 in clean mode, where the photos are twice as big. Set by the line.
+    static var scale: CGFloat = 1
+    static var photoMaxWidth: CGFloat { 136 * scale }
+    static var photoMaxHeight: CGFloat { 104 * scale }
+    static var panelHeight: CGFloat { 106 + photoMaxHeight }
     static let ropeTop: CGFloat = 10
-    static let spacing: CGFloat = 174
-    static let cardWidth: CGFloat = 150
+    static var spacing: CGFloat { cardWidth + 24 }
+    static var cardWidth: CGFloat { photoMaxWidth + 14 }
     static let pinAbove: CGFloat = 9.5
 }
 
@@ -48,7 +52,8 @@ struct LineView: View {
                     }
                 }
             }
-            .animation(.spring(response: 0.55, dampingFraction: 0.78), value: line.items.count)
+            .animation(line.cleanMode ? .easeOut(duration: 0.06) : .spring(response: 0.55, dampingFraction: 0.78),
+                       value: line.items.count)
             .animation(.easeInOut(duration: 0.3), value: line.items.isEmpty)
             // Tucked away, the whole line waits above the top edge and slides
             // out from under the menu bar, the way an auto-hiding Dock does.
