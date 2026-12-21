@@ -5,12 +5,15 @@ import SwiftUI
 
 let log = Logger(subsystem: "app.ssline.SSLine", category: "line")
 
-/// One screenshot hanging on the line.
+/// One screenshot or screen recording hanging on the line.
 struct Pegged: Identifiable, Equatable {
     let id = UUID()
     let url: URL
     /// Known before the thumbnail is made, so the card can be laid out at once.
     var pixelSize: CGSize
+    /// Only recordings have one.
+    var duration: Double?
+    var isVideo: Bool { duration != nil }
     /// Every photo hangs a little crooked, like on a real line.
     let tilt = Double.random(in: -2.5...2.5)
     let hungAt: Date
@@ -40,11 +43,12 @@ final class Line: ObservableObject {
     }
 
     /// For clearing out screenshots quickly: photos twice as big, a bigger
-    /// cross, and the line closes up at once after each one goes.
-    @Published var cleanMode = UserDefaults.standard.bool(forKey: "cleanMode") {
+    /// cross, and the line closes up at once after each one goes. It lasts
+    /// while the line is down, so it is never saved.
+    @Published var cleanMode = false {
         didSet {
-            UserDefaults.standard.set(cleanMode, forKey: "cleanMode")
-            Layout.scale = cleanMode ? 2 : 1
+            guard cleanMode != oldValue else { return }
+            Layout.scale = cleanMode ? 4 : 2
             thumbs.removeAllObjects()
         }
     }
@@ -71,16 +75,16 @@ final class Line: ObservableObject {
 
     init() {
         thumbs.totalCostLimit = 24 * 1024 * 1024
-        Layout.scale = cleanMode ? 2 : 1
     }
 
     // MARK: Hanging and dropping
 
     @discardableResult
-    func hang(_ url: URL, quietly: Bool = false, flying: Bool = false) -> UUID? {
+    func hang(_ url: URL, video: (size: CGSize, duration: Double)? = nil,
+              quietly: Bool = false, flying: Bool = false) -> UUID? {
         guard !items.contains(where: { $0.url == url && !$0.falling }),
-              let size = imagePixelSize(url) else { return nil }
-        var item = Pegged(url: url, pixelSize: size, hungAt: Date())
+              let size = video?.size ?? imagePixelSize(url) else { return nil }
+        var item = Pegged(url: url, pixelSize: size, duration: video?.duration, hungAt: Date())
         item.flying = flying
         // Not animated: the strip takes its new width at once, so scrolling to
         // the new card and measuring where the capture lands see the final
@@ -98,12 +102,16 @@ final class Line: ObservableObject {
         let pending = (saved.reversed().map { URL(fileURLWithPath: $0) } + urls)
             .filter { known.insert($0).inserted }
         let batch = await Task.detached(priority: .utility) {
-            pending.compactMap { url -> Pegged? in
-                autoreleasepool {
-                    guard let size = imagePixelSize(url) else { return nil }
-                    return Pegged(url: url, pixelSize: size, hungAt: .distantPast)
+            var batch: [Pegged] = []
+            for url in pending {
+                if Video.isVideo(url) {
+                    guard let video = await Video.info(url) else { continue }
+                    batch.append(Pegged(url: url, pixelSize: video.size, duration: video.duration, hungAt: .distantPast))
+                } else if let size = autoreleasepool(invoking: { imagePixelSize(url) }) {
+                    batch.append(Pegged(url: url, pixelSize: size, hungAt: .distantPast))
                 }
             }
+            return batch
         }.value
         guard !Task.isCancelled else { return }
         let live = Set(items.filter { !$0.falling }.map(\.url))
@@ -251,10 +259,11 @@ final class Line: ObservableObject {
         return candidate
     }
 
-    /// Long press: open the photo in the system Markup editor.
+    /// Long press: open the photo in the system Markup editor. Markup does
+    /// not take video, so a recording opens in its own app.
     func markup(_ id: UUID) {
         guard let item = items.first(where: { $0.id == id }) else { return }
-        Markup.shared.edit(item.url)
+        if item.isVideo { NSWorkspace.shared.open(item.url) } else { Markup.shared.edit(item.url) }
     }
 
     /// After editing, the photo on the line shows the new version.
@@ -270,8 +279,10 @@ final class Line: ObservableObject {
     /// the cache only spares a reload when a card scrolls back into view.
     func thumbnail(for url: URL) async -> NSImage? {
         if let image = cachedThumbnail(for: url) { return image }
-        let maxPixels = cleanMode ? 640 : 320
-        let image = await Task.detached(priority: .utility) { makeThumbnail(url, maxPixels: maxPixels) }.value
+        let maxPixels = Int(320 * Layout.scale)
+        let image = await Task.detached(priority: .utility) {
+            Video.isVideo(url) ? await Video.poster(url, maxPixels: maxPixels) : makeThumbnail(url, maxPixels: maxPixels)
+        }.value
         guard !Task.isCancelled else { return nil }
         if let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
             thumbs.setObject(image, forKey: url.path as NSString, cost: cg.bytesPerRow * cg.height)

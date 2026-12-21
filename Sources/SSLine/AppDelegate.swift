@@ -254,6 +254,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
     /// A new screenshot lifts off from where it was taken and flies to its
     /// place on the line. Without a known capture area it simply drops in.
     private func hangCapture(_ url: URL) {
+        if Video.isVideo(url) {
+            Task { if let video = await Video.info(url) { line.hang(url, video: video) } }
+            return
+        }
         let from = captureRect(of: url)
         if let from {
             let center = CGPoint(x: from.midX, y: from.midY)
@@ -350,6 +354,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
             pinned = false
             peekUntil = .distantPast
             panel.ignoresMouseEvents = true
+            setCleanMode(false)
+        }
+    }
+
+    /// Clean mode opens the line and keeps it down; putting the line away
+    /// ends it.
+    private func setCleanMode(_ on: Bool) {
+        guard on != line.cleanMode else { return }
+        line.cleanMode = on
+        if on {
+            show()
+        } else {
+            panel.placeOnScreen(panel.screen)
         }
     }
 
@@ -476,7 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         let inside = NSMouseInRect(mouse, zone, false)
         if inside && pinned { pinned = false }
 
-        let busy = pinned || GrabView.isDragging || line.pressedID != nil || now < peekUntil || isPreviewing
+        let busy = pinned || line.cleanMode || GrabView.isDragging || line.pressedID != nil || now < peekUntil || isPreviewing
         if inside || busy {
             awaySince = nil
         } else {
@@ -624,12 +641,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
 
         let clean = ClosureMenuItem(L("Clean mode")) { [weak self] in
             guard let self else { return }
-            self.line.cleanMode.toggle()
-            if self.line.cleanMode {
-                self.show()
-            } else {
-                self.panel.placeOnScreen(self.panel.screen)
-            }
+            self.setCleanMode(!self.line.cleanMode)
         }
         clean.state = line.cleanMode ? .on : .off
         clean.toolTip = L("Bigger photos and a bigger cross, for clearing out quickly")

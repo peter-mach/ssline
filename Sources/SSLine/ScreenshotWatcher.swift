@@ -6,7 +6,7 @@ import Foundation
 final class ScreenshotWatcher {
     let folder: URL
     /// On the Desktop we only accept real screenshots, tagged by macOS with an
-    /// extended attribute. In a dedicated folder, any image counts.
+    /// extended attribute. In a dedicated folder, any image or video counts.
     private let onlyTaggedScreenshots: Bool
     private(set) var known = Set<String>()
     private var source: DispatchSourceFileSystemObject?
@@ -114,6 +114,9 @@ final class ScreenshotWatcher {
     }
 
     private func isCandidate(_ url: URL) -> Bool {
+        // Recordings carry no screen capture tag, so on the Desktop they
+        // cannot be told from any other video.
+        if Video.isVideo(url) { return !onlyTaggedScreenshots }
         guard Self.imageExtensions.contains(url.pathExtension.lowercased()) else { return false }
         return onlyTaggedScreenshots ? isScreenCapture(url) : true
     }

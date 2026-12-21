@@ -10,6 +10,8 @@ struct PeggedView: View {
     @State private var arrived: Bool
     @State private var hovering = false
     @State private var thumb: NSImage?
+    /// Where the pointer is across a recording, 0 to 1.
+    @State private var scrub: Double = 0
 
     init(item: Pegged, line: Line) {
         self.item = item
@@ -71,6 +73,22 @@ struct PeggedView: View {
     private var card: some View {
         photo
             .frame(width: photoSize.width, height: photoSize.height)
+            .overlay {
+                if let duration = item.duration, hovering, !item.falling {
+                    VideoScrub(url: item.url, seconds: scrub * duration, tolerance: duration / photoSize.width)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let duration = item.duration {
+                    Text(Video.timecode(hovering ? scrub * duration : duration))
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
+                        .glassFrame(capsule: true)
+                        .padding(5)
+                }
+            }
             // Concentric corners: the photo's radius is the frame's minus the
             // inset, the way macOS rounds nested shapes.
             .clipShape(RoundedRectangle(cornerRadius: Frame.radius - Frame.inset, style: .continuous))
@@ -126,7 +144,15 @@ struct PeggedView: View {
             }
             .animation(.easeOut(duration: 0.18), value: hovering)
             .animation(.easeOut(duration: 0.2), value: copied)
-            .onHover { hovering = $0 }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point):
+                    hovering = true
+                    if item.isVideo { scrub = min(1, max(0, (point.x - Frame.inset) / photoSize.width)) }
+                case .ended:
+                    hovering = false
+                }
+            }
             .background(
                 GeometryReader { g in
                     Color.clear.preference(key: HitRectsKey.self,
