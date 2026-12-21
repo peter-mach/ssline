@@ -68,11 +68,11 @@ final class CaptureFlight {
 
     /// A discarded card falling off the line, drawn over the whole screen so
     /// it is never cut by the line's strip. Same motion as the app always had:
-    /// 520 points down, tilting further, fading, 0.55 s ease in.
-    static func fall(image: CGImage, card: CGRect, tilt: CGFloat, on screen: NSScreen) {
+    /// 520 points down, tilting further, fading, ease in.
+    static func fall(image: CGImage, card: CGRect, tilt: CGFloat, duration: CFTimeInterval, on screen: NSScreen) {
         let flight = CaptureFlight(image: image, from: card, to: card, tilt: tilt, screen: screen)
         flight.falling = true
-        flight.duration = 0.55
+        flight.duration = duration
         current.append(flight)
         flight.completion = { [weak flight] in current.removeAll { $0 === flight } }
         flight.run()

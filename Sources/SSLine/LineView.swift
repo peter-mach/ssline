@@ -1,8 +1,8 @@
 import SwiftUI
 
 enum Layout {
-    /// 2 in clean mode, where the photos are twice as big. Set by the line.
-    static var scale: CGFloat = 1
+    /// 4 in clean mode, where the photos are twice as big. Set by the line.
+    static var scale: CGFloat = 2
     static var photoMaxWidth: CGFloat { 136 * scale }
     static var photoMaxHeight: CGFloat { 104 * scale }
     static var panelHeight: CGFloat { 106 + photoMaxHeight }
@@ -52,7 +52,7 @@ struct LineView: View {
                     }
                 }
             }
-            .animation(line.cleanMode ? .easeOut(duration: 0.06) : .spring(response: 0.55, dampingFraction: 0.78),
+            .animation(line.cleanMode ? .easeOut(duration: 0.06) : .spring(response: 0.275, dampingFraction: 0.78),
                        value: line.items.count)
             .animation(.easeInOut(duration: 0.3), value: line.items.isEmpty)
             // Tucked away, the whole line waits above the top edge and slides

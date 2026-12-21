@@ -290,7 +290,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate,
         guard isPresent, isRevealed, !item.flying, let screen = panel.screen,
               let card = cardFrame(for: item.id),
               let image = line.cachedThumbnail(for: item.url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-        CaptureFlight.fall(image: image, card: card, tilt: CGFloat(item.tilt), on: screen)
+        CaptureFlight.fall(image: image, card: card, tilt: CGFloat(item.tilt),
+                           duration: line.cleanMode ? 0.55 : 0.275, on: screen)
     }
 
     /// Where a card hangs, in screen coordinates, as the line view reports it.

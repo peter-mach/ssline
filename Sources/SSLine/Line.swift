@@ -131,7 +131,7 @@ final class Line: ObservableObject {
         hitRects[id] = nil
         save()
         if !quietly { play("Pop", volume: 0.25) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (cleanMode ? 0 : 0.6)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (cleanMode ? 0 : 0.3)) { [weak self] in
             self?.items.removeAll { $0.id == id }
         }
     }
